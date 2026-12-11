@@ -6,10 +6,19 @@
 |---|---|---|
 | `AiGateway` | AI gateway (`platform-ai-gateway-api`, https://api.bookchaowalit.com) | เรียก `POST /api/ai/generate`, `GET /api/ai/status`; gateway เลือกโมเดล ตัวสำรอง งบ และ rate limit เอง |
 | `IdentityVerifier`, `requireScopes` | platform-identity | ตรวจบัตร RS256 ในแอปเองด้วยกุญแจจาก JWKS (เก็บไว้ 10 นาที) |
-| `exchangeGoogleIdToken` | platform-identity `POST /v1/token` | แลก Google id_token เป็นบัตรสำหรับ API หนึ่งตัวใน workspace หนึ่ง (owner decision D3: Google ยืนยันตัวคน, ไม่เก็บรหัสผ่าน) |
+| `IdentityClient` | platform-identity | workspace ของฉัน (`/v1/me/workspaces`), สมัคร (`/v1/signup`), รับคำเชิญ, แลก Google id_token เป็นบัตร (`/v1/token`, owner decision D3: Google ยืนยันตัวคน ไม่เก็บรหัสผ่าน), เรียก endpoint อื่นด้วยบัตร; ข้อผิดพลาดเป็น `IdentityError` ที่มี `status` และ `body` ให้แอปแปลงเป็นข้อความของตัวเอง |
+| `exchangeGoogleIdToken` | platform-identity `POST /v1/token` | ทางลัดของ `IdentityClient.exchange` ที่แปลงข้อผิดพลาดเป็น `AuthError` / `AuthUnavailableError` |
 | `Logger` | ปลายทางที่แอปกำหนด | log แบบ JSON, เก็บไว้ในเครื่องเมื่อปลายทางล่ม แล้วส่งภายหลัง |
 
-ไม่มี dependency ภายนอก ใช้ WebCrypto และ `fetch` ของ Node (Node 23.6 ขึ้นไป รัน `.ts` ได้เลย)
+ไม่มี dependency ตอนรัน ใช้ WebCrypto และ `fetch` (Node 22.18 ขึ้นไป, Cloudflare Workers, Next.js)
+
+## ติดตั้ง
+
+repo นี้เป็น public จึงติดตั้งจาก GitHub ได้โดยไม่ต้องมี token; ตอนติดตั้ง npm สร้าง `dist/` (JS + types) ให้เอง:
+
+```bash
+npm install github:bookchaowalit-backend/platform-sdk-ts#<commit หรือ tag>
+```
 
 ## ตัวอย่าง
 
@@ -43,11 +52,14 @@ const text = await ai.ask("shop-a.product-description", "เขียนคำ�
 ## ทดสอบ
 
 ```bash
-npm test
+npm ci
+npm run typecheck
+npm test        # รัน .ts ตรง ๆ ด้วย Node
 ```
 
 ## ยังไม่ได้ทำ
 
+- ใช้จริงในแอปแรก: finance-suite-web (ย้าย `IdentityClient` มาจากที่นั่น)
 - บัตรของ service แบบ `client_credentials` + `private_key_jwt` (ดู SERVICE-CLIENTS.md ของ platform-identity)
 - เรียก `POST /v1/authz/decide` (ถามสิทธิ์ละเอียดกว่า scope)
 - login ของลูกค้าในแอป SaaS: รอ platform-identity ย้ายระบบเสร็จ (เร็วสุด 2026-12-21) และระบบ workspace/สมาชิก

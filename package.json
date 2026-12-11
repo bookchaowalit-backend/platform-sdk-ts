@@ -3,12 +3,28 @@
   "version": "0.1.0",
   "description": "TypeScript client สำหรับ AI gateway และ platform-identity",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test \"test/**/*.test.ts\""
   },
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18"
   },
-  "private": true
+  "private": true,
+  "files": [
+    "dist",
+    "src"
+  ],
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^24.0.0"
+  }
 }
