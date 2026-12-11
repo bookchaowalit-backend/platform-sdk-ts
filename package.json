@@ -1,0 +1,14 @@
+{
+  "name": "@empire/platform-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client สำหรับ AI gateway และ platform-identity",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "private": true
+}

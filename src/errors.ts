@@ -1,0 +1,25 @@
+/** บัตรไม่ผ่าน (ปลอม, หมดอายุ, ผิด API) → ตอบ 401 */
+export class AuthError extends Error {
+  override name = "AuthError";
+}
+
+/** ตรวจบัตรไม่ได้เพราะระบบ identity ติดต่อไม่ได้ → ตอบ 503 ไม่ใช่ 401 */
+export class AuthUnavailableError extends Error {
+  override name = "AuthUnavailableError";
+}
+
+/** AI gateway ตอบผิดพลาด; retryable = ลองใหม่ภายหลังได้ (429, 5xx, เน็ตหลุด, หมดเวลา) */
+export class GatewayError extends Error {
+  override name = "GatewayError";
+  status: number;
+  code: string | null;
+  retryable: boolean;
+  retryAfterSec: number | null;
+  constructor(message: string, o: { status: number; code?: string | null; retryable: boolean; retryAfterSec?: number | null }) {
+    super(message);
+    this.status = o.status;
+    this.code = o.code ?? null;
+    this.retryable = o.retryable;
+    this.retryAfterSec = o.retryAfterSec ?? null;
+  }
+}
