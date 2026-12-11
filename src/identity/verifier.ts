@@ -6,6 +6,7 @@
  */
 import { AuthError, AuthUnavailableError } from "../errors.ts";
 import { decodeJwt, verifySignature, type Jwk } from "./jwt.ts";
+import { discardBody, globalFetch, isRedirect, NO_REDIRECT } from "../redirect.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,7 +54,7 @@ export class IdentityVerifier {
     if (!o.issuer || !o.audience) throw new Error("ต้องระบุ issuer และ audience");
     this.o = {
       jwksCacheMs: 10 * 60_000, refetchMinMs: 60_000, clockSkewSec: 60, timeoutMs: 5_000,
-      ...o, fetch: o.fetch ?? fetch, now: o.now ?? Date.now,
+      ...o, fetch: o.fetch ?? globalFetch, now: o.now ?? Date.now,
     };
   }
 
@@ -118,7 +119,11 @@ export class IdentityVerifier {
 
   private async fetchKeys(): Promise<Jwk[]> {
     this.lastFetchAt = this.o.now();
-    const res = await this.o.fetch(this.o.jwksUrl, { signal: AbortSignal.timeout(this.o.timeoutMs), redirect: "error" });
+    const res = await this.o.fetch(this.o.jwksUrl, { signal: AbortSignal.timeout(this.o.timeoutMs), redirect: NO_REDIRECT });
+    if (isRedirect(res)) {
+      discardBody(res);
+      throw new Error("JWKS ถูกเปลี่ยนทาง (redirect)");
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as { keys?: unknown };
     if (!Array.isArray(body.keys)) throw new Error("JWKS ไม่มี keys");

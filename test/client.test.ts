@@ -23,7 +23,7 @@ test("workspaces กรองตาม product และสถานะ", async 
   assert.equal(seen[0]!.url, `${URL_}/v1/me/workspaces`);
   assert.equal(seen[0]!.init.method, "POST");
   assert.equal(seen[0]!.init.cache, "no-store");
-  assert.equal(seen[0]!.init.redirect, "error");
+  assert.equal(seen[0]!.init.redirect, "manual");
   assert.deepEqual(JSON.parse(seen[0]!.init.body as string), { id_token: "idt" });
   assert.equal((await c.workspaces("idt", { activeOnly: false })).length, 3);
 });

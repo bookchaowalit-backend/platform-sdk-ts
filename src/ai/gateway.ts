@@ -4,6 +4,7 @@
  * บัตร: บัตรของ platform-identity ที่ aud = "ai-api" และมี scope ai:generate (หรือ token แบบเดิมของ gateway)
  */
 import { GatewayError } from "../errors.ts";
+import { discardBody, globalFetch, isRedirect, NO_REDIRECT } from "../redirect.ts";
 
 export type AiProfile = "fast" | "balanced" | "quality";
 export type AiMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -56,7 +57,7 @@ export class AiGateway {
     const u = new URL(baseUrl);
     const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
     if ((u.protocol !== "https:" && !local) || u.username || u.password || u.search) throw new Error("baseUrl ต้องเป็น https และไม่มีรหัสหรือ query");
-    this.o = { timeoutMs: 120_000, ...o, baseUrl, fetch: o.fetch ?? fetch };
+    this.o = { timeoutMs: 120_000, ...o, baseUrl, fetch: o.fetch ?? globalFetch };
   }
 
   generate(req: GenerateRequest): Promise<GenerateResponse> {
@@ -83,12 +84,16 @@ export class AiGateway {
         method,
         headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined,
-        redirect: "error",
+        redirect: NO_REDIRECT,
         signal: AbortSignal.timeout(this.o.timeoutMs),
       });
     } catch (err) {
       const timeout = (err as Error).name === "TimeoutError";
       throw new GatewayError(timeout ? "AI gateway ตอบช้าเกินเวลา" : "ติดต่อ AI gateway ไม่ได้", { status: 0, code: timeout ? "timeout" : "network_error", retryable: true });
+    }
+    if (isRedirect(res)) {
+      discardBody(res);
+      throw new GatewayError("AI gateway ตอบด้วยการเปลี่ยนทาง (redirect)", { status: res.status, code: "redirect", retryable: false });
     }
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (res.ok && data) return data;
