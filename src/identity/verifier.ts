@@ -121,7 +121,7 @@ export class IdentityVerifier {
     this.lastFetchAt = this.o.now();
     const res = await this.o.fetch(this.o.jwksUrl, { signal: AbortSignal.timeout(this.o.timeoutMs), redirect: NO_REDIRECT });
     if (isRedirect(res)) {
-      await discardBody(res);
+      discardBody(res);
       throw new Error("JWKS ถูกเปลี่ยนทาง (redirect)");
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

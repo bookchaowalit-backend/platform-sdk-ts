@@ -111,7 +111,7 @@ export class IdentityClient {
     }
     // เดิมใช้ redirect: "error" ซึ่งทำให้ fetch ล้ม จึงยังนับเป็น "ติดต่อไม่ได้" เหมือนเดิม
     if (isRedirect(res)) {
-      await discardBody(res);
+      discardBody(res);
       throw new IdentityError("identity ตอบด้วยการเปลี่ยนทาง (redirect)", { status: 0, kind: "unreachable" });
     }
     if (res.status === 204) return null as T;

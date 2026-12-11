@@ -11,9 +11,9 @@ export function isRedirect(res: Response): boolean {
   return res.type === "opaqueredirect" || REDIRECT_STATUSES.has(res.status);
 }
 
-/** ปิด body ของคำตอบที่ไม่ใช้ ให้คืนการเชื่อมต่อเร็ว; ปิดไม่ได้ก็ไม่เป็นไร */
-export async function discardBody(res: Response): Promise<void> {
-  try { await res.body?.cancel(); } catch { /* ข้อผิดพลาดเดิมสำคัญกว่า */ }
+/** สั่งปิด body ของคำตอบที่ไม่ใช้ ให้คืนการเชื่อมต่อเร็ว ไม่รอให้ปิดเสร็จ (สตรีมที่ถูก clone อาจค้าง); ปิดไม่ได้ก็ไม่เป็นไร */
+export function discardBody(res: Response): void {
+  try { res.body?.cancel().catch(() => undefined); } catch { /* ข้อผิดพลาดเดิมสำคัญกว่า */ }
 }
 
 /**

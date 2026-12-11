@@ -92,7 +92,7 @@ export class AiGateway {
       throw new GatewayError(timeout ? "AI gateway ตอบช้าเกินเวลา" : "ติดต่อ AI gateway ไม่ได้", { status: 0, code: timeout ? "timeout" : "network_error", retryable: true });
     }
     if (isRedirect(res)) {
-      await discardBody(res);
+      discardBody(res);
       throw new GatewayError("AI gateway ตอบด้วยการเปลี่ยนทาง (redirect)", { status: res.status, code: "redirect", retryable: false });
     }
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;

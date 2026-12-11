@@ -54,3 +54,9 @@ test("304 ไม่ใช่ redirect และ body ของ redirect ถู�
   const notModified = (async () => new Response(null, { status: 304 })) as typeof fetch;
   await assert.rejects(new IdentityClient({ identityUrl: "https://identity.test", fetch: notModified }).call("/x"), (e: IdentityError) => e.kind === "http" && e.status === 304);
 });
+
+test("ไม่รอให้ body ที่ค้างปิดเสร็จ", async () => {
+  const stuck = { type: "default", status: 302, ok: false, headers: new Headers(), body: { cancel: () => new Promise(() => {}) } } as unknown as Response;
+  const fn = (async () => stuck) as typeof fetch;
+  await assert.rejects(new AiGateway({ token: "t", fetch: fn }).ask("r", "x"), (e: GatewayError) => e.code === "redirect");
+});
