@@ -23,12 +23,23 @@ export type ServiceTokenClientOptions = {
   defaultLifetimeSec?: number;
   /** ส่ง client_id ในฟอร์มด้วย (ค่าเริ่มต้น true) */
   sendClientId?: boolean;
+  /** ไม่ยอมคำตอบที่ไม่มี expires_in เป็นบวก (ค่าเริ่มต้น false = ใช้ defaultLifetimeSec) */
+  requireExpiresIn?: boolean;
+  /** อ่านคำตอบของ identity ได้ไม่เกินเท่านี้ไบต์ (ค่าเริ่มต้น 16 KiB) */
+  maxResponseBytes?: number;
   timeoutMs?: number;
   fetch?: typeof fetch;
   now?: () => number;
 };
 
-export type ServiceTokenRequest = { audience: string; scopes?: readonly string[] };
+export type ServiceTokenRequest = {
+  audience: string;
+  scopes?: readonly string[];
+  /** ยกเลิกคำขอจากฝั่งผู้เรียก (เช่น เส้นตายของงานทั้งงาน) รวมกับ timeoutMs; คำขอที่มี signal ไม่ใช้คำขอร่วมกับคนอื่น (ใช้ร่วมแค่บัตรที่ได้แล้ว) */
+  signal?: AbortSignal;
+  /** fetch สำหรับคำขอนี้ (แทน fetch ของ client) เช่น fetcher ที่ผูกกับคำขอของ Worker */
+  fetch?: typeof fetch;
+};
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const jsonPart = (v: unknown) => b64url(new TextEncoder().encode(JSON.stringify(v)));
@@ -73,7 +84,7 @@ export class ServiceTokenClient {
     this.baseUrl = `${u.origin}${u.pathname.replace(/\/+$/, "")}`;
     this.o = {
       clientId: o.clientId, refreshMarginSec: o.refreshMarginSec ?? 60, defaultLifetimeSec: o.defaultLifetimeSec ?? 300,
-      sendClientId: o.sendClientId ?? true, timeoutMs: o.timeoutMs ?? 10_000, fetch: o.fetch ?? globalFetch, now: o.now ?? Date.now,
+      sendClientId: o.sendClientId ?? true, requireExpiresIn: o.requireExpiresIn ?? false, maxResponseBytes: o.maxResponseBytes ?? 16 * 1024, timeoutMs: o.timeoutMs ?? 10_000, fetch: o.fetch ?? globalFetch, now: o.now ?? Date.now,
     };
     const k = o.privateKey;
     this.key = typeof k === "string" ? importRsaPrivateKey(k) : Promise.resolve(k);
@@ -85,6 +96,8 @@ export class ServiceTokenClient {
     const id = cacheKey(req);
     const hit = this.cache.get(id);
     if (hit && hit.expiresAt - this.o.refreshMarginSec * 1000 > this.o.now()) return Promise.resolve(hit.token);
+    // เวลาของผู้ขอแต่ละคนต่างกัน: คำขอที่มี signal แลกบัตรเอง ไม่ผูกกับเส้นตายของคนอื่น
+    if (req.signal) return this.fetchToken(req);
     const running = this.inflight.get(id);
     if (running) return running;
     const p = this.fetchToken(req).finally(() => this.inflight.delete(id));
@@ -112,10 +125,10 @@ export class ServiceTokenClient {
     if (this.o.sendClientId) form.set("client_id", this.o.clientId);
     let res: Response;
     try {
-      res = await this.o.fetch(`${this.baseUrl}/v1/token`, {
+      res = await (req.fetch ?? this.o.fetch)(`${this.baseUrl}/v1/token`, {
         method: "POST",
         headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
-        body: form.toString(), cache: "no-store", redirect: NO_REDIRECT, signal: AbortSignal.timeout(this.o.timeoutMs),
+        body: form.toString(), cache: "no-store", redirect: NO_REDIRECT, signal: req.signal ? AbortSignal.any([req.signal, AbortSignal.timeout(this.o.timeoutMs)]) : AbortSignal.timeout(this.o.timeoutMs),
       });
     } catch (err) {
       const timeout = (err as Error).name === "TimeoutError" || (err as Error).name === "AbortError";
@@ -123,21 +136,46 @@ export class ServiceTokenClient {
     }
     if (isRedirect(res)) {
       discardBody(res);
-      throw new IdentityError("identity ตอบด้วยการเปลี่ยนทาง (redirect)", { status: 0, kind: "unreachable" });
+      throw new IdentityError("identity ตอบด้วยการเปลี่ยนทาง (redirect)", { status: 0, kind: "unreachable", reason: "redirect", httpStatus: res.status || null });
     }
     if (!res.ok) {
       discardBody(res);
       const ra = Number(res.headers.get("retry-after"));
       throw new IdentityError(`identity ไม่ออกบัตรบริการ (${res.status})`, { status: res.status, kind: "http", body: null, retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : null });
     }
-    const data = (await res.json().catch(() => null)) as { access_token?: unknown; expires_in?: unknown } | null;
-    if (!data || typeof data.access_token !== "string" || !/^[\x21-\x7E]{16,8192}$/.test(data.access_token)) {
+    const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+    const isJson = type === "application/json" || /^application\/[a-z0-9.+-]+\+json$/.test(type);
+    const text = isJson ? await readLimited(res, this.o.maxResponseBytes) : (discardBody(res), null);
+    if (isJson && text === null) throw new IdentityError("คำตอบของ identity ใหญ่เกินเพดาน", { status: res.status, kind: "bad_response", reason: "too_large" });
+    let data: { access_token?: unknown; expires_in?: unknown } | null = null;
+    try { data = text === null ? null : JSON.parse(text); } catch { data = null; }
+    const expiresOk = typeof data?.expires_in === "number" && data.expires_in > 0;
+    if (!data || typeof data.access_token !== "string" || !/^[\x21-\x7E]{16,8192}$/.test(data.access_token) || (this.o.requireExpiresIn && !expiresOk)) {
       throw new IdentityError("identity ตอบบัตรบริการไม่ถูกรูปแบบ", { status: res.status, kind: "bad_response" });
     }
-    const life = typeof data.expires_in === "number" && data.expires_in > 0 ? data.expires_in : this.o.defaultLifetimeSec;
+    const life = expiresOk ? (data.expires_in as number) : this.o.defaultLifetimeSec;
     this.cache.set(cacheKey(req), { token: data.access_token, expiresAt: this.o.now() + life * 1000 });
     return data.access_token;
   }
+}
+
+/** อ่าน body เป็นข้อความไม่เกิน limit ไบต์; เกินแล้วหยุดอ่าน คืน null */
+async function readLimited(res: Response, limit: number): Promise<string | null> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) { reader.cancel().catch(() => undefined); return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.byteLength; }
+  return new TextDecoder().decode(all);
 }
 
 const cacheKey = (r: ServiceTokenRequest) => `${r.audience}|${[...(r.scopes ?? [])].sort().join(" ")}`;

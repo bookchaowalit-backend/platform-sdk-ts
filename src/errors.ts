@@ -34,11 +34,17 @@ export class IdentityError extends Error {
   kind: "http" | "timeout" | "unreachable" | "bad_response";
   body: unknown;
   retryAfterSec: number | null;
-  constructor(message: string, o: { status: number; kind: IdentityError["kind"]; body?: unknown; retryAfterSec?: number | null }) {
+  /** รายละเอียดเพิ่ม: "redirect" = identity ตอบเปลี่ยนทาง, "too_large" = คำตอบใหญ่เกินเพดาน */
+  reason: "redirect" | "too_large" | null;
+  /** สถานะ HTTP ที่ identity ตอบจริง (เช่น 302 ตอน redirect ซึ่ง status เป็น 0); null = ไม่มีคำตอบ */
+  httpStatus: number | null;
+  constructor(message: string, o: { status: number; kind: IdentityError["kind"]; body?: unknown; retryAfterSec?: number | null; reason?: IdentityError["reason"]; httpStatus?: number | null }) {
     super(message);
     this.status = o.status;
     this.kind = o.kind;
     this.body = o.body ?? null;
     this.retryAfterSec = o.retryAfterSec ?? null;
+    this.reason = o.reason ?? null;
+    this.httpStatus = o.httpStatus ?? (o.status || null);
   }
 }
