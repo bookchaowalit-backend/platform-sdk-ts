@@ -1,0 +1,91 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, createVerify } from "node:crypto";
+import { IdentityError, ServiceTokenClient } from "../src/index.ts";
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const PKCS8 = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+const PKCS1 = privateKey.export({ type: "pkcs1", format: "pem" }) as string;
+const URL_ = "https://identity.test";
+const TOKEN = "service-access-token-0123456789";
+
+function fake(reply: () => Response | Promise<Response>) {
+  const calls: { url: string; form: Record<string, string>; init: RequestInit }[] = [];
+  const fn = (async (url: string, init: RequestInit) => {
+    calls.push({ url, form: Object.fromEntries(new URLSearchParams(init.body as string)), init });
+    return reply();
+  }) as typeof fetch;
+  return { fn, calls };
+}
+const ok = (expires_in: number | undefined = 600) => () => Response.json({ access_token: TOKEN, token_type: "Bearer", expires_in });
+
+function verifyAssertion(jwt: string) {
+  const [h, p, s] = jwt.split(".");
+  const v = createVerify("RSA-SHA256");
+  v.update(`${h}.${p}`);
+  assert.ok(v.verify(publicKey, Buffer.from(s!, "base64url")), "ลายเซ็นของ assertion ถูกต้อง");
+  return { header: JSON.parse(Buffer.from(h!, "base64url").toString()), claims: JSON.parse(Buffer.from(p!, "base64url").toString()) };
+}
+
+test("แลกบัตรบริการด้วย assertion ที่เซ็นแล้ว (PKCS#8 และ PKCS#1)", async () => {
+  for (const pem of [PKCS8, PKCS1]) {
+    const f = fake(ok());
+    const c = new ServiceTokenClient({ identityUrl: `${URL_}/`, clientId: "tracking-web", privateKey: pem, fetch: f.fn });
+    assert.equal(await c.token({ audience: "tracking-api", scopes: ["b:write", "a:read"] }), TOKEN);
+    const { url, form, init } = f.calls[0]!;
+    assert.equal(url, `${URL_}/v1/token`);
+    assert.equal(init.redirect, "manual");
+    assert.equal(form.grant_type, "client_credentials");
+    assert.equal(form.client_assertion_type, "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
+    assert.equal(form.audience, "tracking-api");
+    assert.equal(form.scope, "b:write a:read");
+    assert.equal(form.client_id, "tracking-web");
+    const { header, claims } = verifyAssertion(form.client_assertion!);
+    assert.equal(header.alg, "RS256");
+    assert.equal(claims.iss, "tracking-web");
+    assert.equal(claims.sub, "tracking-web");
+    assert.equal(claims.aud, `${URL_}/v1/token`);
+    assert.equal(claims.exp - claims.iat, 60);
+    assert.ok(claims.jti);
+  }
+});
+
+test("ใช้บัตรเดิมจนใกล้หมดอายุ, ขอพร้อมกันได้คำขอเดียว, invalidate แล้วขอใหม่", async () => {
+  let now = 1_000_000;
+  const f = fake(ok(300));
+  const c = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: f.fn, now: () => now, sendClientId: false });
+  await Promise.all([c.token({ audience: "a" }), c.token({ audience: "a" }), c.token({ audience: "a" })]);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0]!.form.client_id, undefined);
+  assert.equal(f.calls[0]!.form.scope, undefined);
+  now += 239_000; await c.token({ audience: "a" });
+  assert.equal(f.calls.length, 1, "ยังเหลือเกิน 60 วินาที");
+  now += 2_000; await c.token({ audience: "a" });
+  assert.equal(f.calls.length, 2, "เหลือไม่ถึง 60 วินาที ขอใหม่");
+  await c.token({ audience: "b" });
+  assert.equal(f.calls.length, 3, "audience อื่นเป็นบัตรอีกใบ");
+  c.invalidate({ audience: "a" }); await c.token({ audience: "a" });
+  assert.equal(f.calls.length, 4);
+});
+
+test("ไม่มี expires_in ใช้ 300 วินาที", async () => {
+  let now = 0;
+  const f = fake(() => Response.json({ access_token: TOKEN }));
+  const c = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: f.fn, now: () => now });
+  await c.token({ audience: "a" }); now = 239_000; await c.token({ audience: "a" });
+  assert.equal(f.calls.length, 1);
+  now = 241_000; await c.token({ audience: "a" });
+  assert.equal(f.calls.length, 2);
+});
+
+test("ข้อผิดพลาด: แจ้ง status แต่ไม่เก็บ body, บัตรผิดรูปแบบ, ติดต่อไม่ได้, กุญแจผิด", async () => {
+  const deny = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: fake(() => Response.json({ error: "invalid_client", detail: "SECRET" }, { status: 401, headers: { "retry-after": "5" } })).fn });
+  await assert.rejects(deny.token({ audience: "a" }), (e: IdentityError) => e.kind === "http" && e.status === 401 && e.body === null && e.retryAfterSec === 5 && !e.message.includes("SECRET"));
+  const bad = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: fake(() => Response.json({ access_token: "short" })).fn });
+  await assert.rejects(bad.token({ audience: "a" }), (e: IdentityError) => e.kind === "bad_response");
+  const down = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: (async () => { throw new TypeError("fetch failed"); }) as typeof fetch });
+  await assert.rejects(down.token({ audience: "a" }), (e: IdentityError) => e.kind === "unreachable" && e.status === 0);
+  const wrongKey = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: "not a key", fetch: fake(ok()).fn });
+  await assert.rejects(wrongKey.token({ audience: "a" }), /PEM/);
+  assert.throws(() => new ServiceTokenClient({ identityUrl: "http://identity.test", clientId: "x", privateKey: PKCS8 }), /identityUrl/);
+});

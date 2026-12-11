@@ -8,3 +8,5 @@ export type { ExchangeOptions, IdentityToken } from "./identity/exchange.ts";
 export { AiGateway } from "./ai/gateway.ts";
 export type { AiGatewayOptions, AiMessage, AiProfile, GenerateRequest, GenerateResponse } from "./ai/gateway.ts";
 export { Logger } from "./log/logger.ts";
+export { ServiceTokenClient, importRsaPrivateKey, CLIENT_ASSERTION_TYPE } from "./identity/service-token.ts";
+export type { ServiceTokenClientOptions, ServiceTokenRequest } from "./identity/service-token.ts";
