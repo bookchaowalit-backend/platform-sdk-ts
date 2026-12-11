@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { AiGateway, GatewayError, IdentityClient, IdentityError, IdentityVerifier, AuthUnavailableError } from "../src/index.ts";
+
+// Cloudflare Workers โยน TypeError ถ้าเห็น redirect: "error" จึงต้องส่ง "manual" แล้วไม่ตามเอง
+function fake() {
+  const modes: unknown[] = [];
+  const fn = (async (_url: string, init: RequestInit) => {
+    if (init.redirect === "error") throw new TypeError("Workers: redirect 'error' is not implemented");
+    modes.push(init.redirect);
+    return new Response(null, { status: 302, headers: { location: "https://evil.test/" } });
+  }) as typeof fetch;
+  return { fn, modes };
+}
+
+test("ทุกการเรียกใช้ redirect: manual และไม่ยอมคำตอบที่เปลี่ยนทาง", async () => {
+  const f = fake();
+  await assert.rejects(new AiGateway({ token: "t", fetch: f.fn }).ask("r", "x"), (e: GatewayError) => e.code === "redirect" && !e.retryable);
+  await assert.rejects(new IdentityClient({ identityUrl: "https://identity.test", fetch: f.fn }).workspaces("idt"), (e: IdentityError) => e.kind === "unreachable" && e.status === 302);
+  const v = new IdentityVerifier({ jwksUrl: "https://identity.test/.well-known/jwks.json", issuer: "i", audience: "a", fetch: f.fn });
+  const tok = ["e30", "e30", ""].join("."); // {} . {} . (no sig)
+  await assert.rejects(v.verify(`eyJhbGciOiJSUzI1NiIsImtpZCI6ImsifQ.${tok.split(".")[1]}.AA`), AuthUnavailableError);
+  assert.deepEqual(f.modes, ["manual", "manual", "manual"]);
+});
+
+test("คำตอบแบบ opaqueredirect (สถานะ 0) ก็ถูกปฏิเสธ", async () => {
+  const opaque = { type: "opaqueredirect", status: 0, ok: false, headers: new Headers(), json: async () => null } as unknown as Response;
+  const fn = (async () => opaque) as typeof fetch;
+  await assert.rejects(new AiGateway({ token: "t", fetch: fn }).ask("r", "x"), (e: GatewayError) => e.code === "redirect");
+});

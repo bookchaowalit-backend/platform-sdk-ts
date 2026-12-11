@@ -4,6 +4,7 @@
  * ทุกคำขอมีเวลาจำกัด ไม่ตาม redirect ไม่ใช้ cache; ข้อผิดพลาดเป็น IdentityError ที่มี status และ body ให้แอปแปลงเอง
  */
 import { IdentityError } from "../errors.ts";
+import { isRedirect, NO_REDIRECT } from "../redirect.ts";
 
 export const TOKEN_EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange";
 export const ID_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:id_token";
@@ -101,13 +102,15 @@ export class IdentityClient {
     try {
       res = await (this.fetchImpl ?? fetch)(this.url(path), {
         method: o.method ?? (body === undefined ? "GET" : "POST"),
-        headers, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+        headers, body, cache: "no-store", redirect: NO_REDIRECT, signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {
       const name = err instanceof Error ? err.name : "";
       const timeout = name === "TimeoutError" || name === "AbortError";
       throw new IdentityError(timeout ? "identity ตอบช้าเกินเวลา" : "ติดต่อ identity ไม่ได้", { status: 0, kind: timeout ? "timeout" : "unreachable" });
     }
+    // เดิมใช้ redirect: "error" ซึ่งทำให้ fetch ล้ม จึงยังนับเป็น "ติดต่อไม่ได้" เหมือนเดิม
+    if (isRedirect(res)) throw new IdentityError("identity ตอบด้วยการเปลี่ยนทาง (redirect)", { status: res.status, kind: "unreachable" });
     if (res.status === 204) return null as T;
     let parsed: unknown = null;
     let readable = true;
