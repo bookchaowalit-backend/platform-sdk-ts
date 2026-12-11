@@ -98,3 +98,34 @@ test("signal ของผู้เรียกยกเลิกคำขอไ�
   setTimeout(() => ctl.abort(), 10);
   await assert.rejects(p, (e: IdentityError) => e.kind === "timeout" && e.status === 0);
 });
+
+test("คำขอที่มี signal แลกบัตรเอง ไม่ล้มตามเส้นตายของคนอื่น", async () => {
+  let n = 0;
+  // identity ตอบหลัง 50 ms; คำขอที่ถูกยกเลิกก่อนจะล้ม
+  const fn = (async (_u: string, init: RequestInit) => {
+    n += 1;
+    const signal = init.signal!;
+    return new Promise<Response>((resolve, reject) => {
+      if (signal.aborted) return reject(signal.reason);
+      const t = setTimeout(() => resolve(Response.json({ access_token: TOKEN, expires_in: 600 })), 50);
+      signal.addEventListener("abort", () => { clearTimeout(t); reject(signal.reason); });
+    });
+  }) as typeof fetch;
+  const c = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: fn, timeoutMs: 60_000 });
+  const a = c.token({ audience: "a", signal: AbortSignal.timeout(10) });
+  const b = c.token({ audience: "a", signal: new AbortController().signal });
+  await assert.rejects(a, (e: IdentityError) => e.kind === "timeout");
+  assert.equal(await b, TOKEN);
+  assert.equal(await c.token({ audience: "a", signal: new AbortController().signal }), TOKEN, "บัตรที่ได้แล้วใช้ร่วมกัน");
+  assert.equal(n, 2);
+});
+
+test("คำตอบต้องเป็น JSON ไม่เกินเพดาน และ requireExpiresIn", async () => {
+  const mk = (reply: () => Response, extra = {}) => new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: fake(reply).fn, ...extra });
+  await assert.rejects(mk(() => new Response(JSON.stringify({ access_token: TOKEN, expires_in: 60 }), { headers: { "content-type": "text/plain" } })).token({ audience: "a" }), (e: IdentityError) => e.kind === "bad_response");
+  await assert.rejects(mk(() => Response.json({ access_token: TOKEN, expires_in: 60, pad: "x".repeat(20_000) })).token({ audience: "a" }), (e: IdentityError) => e.kind === "bad_response");
+  assert.equal(await mk(() => Response.json({ access_token: TOKEN, expires_in: 60, pad: "x".repeat(20_000) }), { maxResponseBytes: 64 * 1024 }).token({ audience: "a" }), TOKEN);
+  await assert.rejects(mk(() => Response.json({ access_token: TOKEN }), { requireExpiresIn: true }).token({ audience: "a" }), (e: IdentityError) => e.kind === "bad_response");
+  await assert.rejects(mk(() => Response.json({ access_token: TOKEN, expires_in: 0 }), { requireExpiresIn: true }).token({ audience: "a" }), (e: IdentityError) => e.kind === "bad_response");
+  assert.equal(await mk(() => new Response(JSON.stringify({ access_token: TOKEN, expires_in: 60 }), { headers: { "content-type": "application/json; charset=utf-8" } })).token({ audience: "a" }), TOKEN);
+});
