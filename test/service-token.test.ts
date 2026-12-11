@@ -129,3 +129,16 @@ test("คำตอบต้องเป็น JSON ไม่เกินเพ�
   await assert.rejects(mk(() => Response.json({ access_token: TOKEN, expires_in: 0 }), { requireExpiresIn: true }).token({ audience: "a" }), (e: IdentityError) => e.kind === "bad_response");
   assert.equal(await mk(() => new Response(JSON.stringify({ access_token: TOKEN, expires_in: 60 }), { headers: { "content-type": "application/json; charset=utf-8" } })).token({ audience: "a" }), TOKEN);
 });
+
+test("fetch ต่อคำขอ, เหตุผลของ redirect และคำตอบใหญ่เกิน", async () => {
+  const base = fake(ok());
+  const own = fake(ok());
+  const c = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: base.fn });
+  await c.token({ audience: "a", fetch: own.fn });
+  assert.equal(own.calls.length, 1);
+  assert.equal(base.calls.length, 0);
+  const moved = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: fake(() => new Response(null, { status: 302, headers: { location: "https://x.test/" } })).fn });
+  await assert.rejects(moved.token({ audience: "a" }), (e: IdentityError) => e.kind === "unreachable" && e.status === 0 && e.reason === "redirect" && e.httpStatus === 302);
+  const big = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: fake(() => Response.json({ access_token: TOKEN, pad: "x".repeat(20_000) })).fn });
+  await assert.rejects(big.token({ audience: "a" }), (e: IdentityError) => e.kind === "bad_response" && e.reason === "too_large" && e.httpStatus === 200);
+});

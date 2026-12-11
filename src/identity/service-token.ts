@@ -37,6 +37,8 @@ export type ServiceTokenRequest = {
   scopes?: readonly string[];
   /** ยกเลิกคำขอจากฝั่งผู้เรียก (เช่น เส้นตายของงานทั้งงาน) รวมกับ timeoutMs; คำขอที่มี signal ไม่ใช้คำขอร่วมกับคนอื่น (ใช้ร่วมแค่บัตรที่ได้แล้ว) */
   signal?: AbortSignal;
+  /** fetch สำหรับคำขอนี้ (แทน fetch ของ client) เช่น fetcher ที่ผูกกับคำขอของ Worker */
+  fetch?: typeof fetch;
 };
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -123,7 +125,7 @@ export class ServiceTokenClient {
     if (this.o.sendClientId) form.set("client_id", this.o.clientId);
     let res: Response;
     try {
-      res = await this.o.fetch(`${this.baseUrl}/v1/token`, {
+      res = await (req.fetch ?? this.o.fetch)(`${this.baseUrl}/v1/token`, {
         method: "POST",
         headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
         body: form.toString(), cache: "no-store", redirect: NO_REDIRECT, signal: req.signal ? AbortSignal.any([req.signal, AbortSignal.timeout(this.o.timeoutMs)]) : AbortSignal.timeout(this.o.timeoutMs),
@@ -134,7 +136,7 @@ export class ServiceTokenClient {
     }
     if (isRedirect(res)) {
       discardBody(res);
-      throw new IdentityError("identity ตอบด้วยการเปลี่ยนทาง (redirect)", { status: 0, kind: "unreachable" });
+      throw new IdentityError("identity ตอบด้วยการเปลี่ยนทาง (redirect)", { status: 0, kind: "unreachable", reason: "redirect", httpStatus: res.status || null });
     }
     if (!res.ok) {
       discardBody(res);
@@ -144,6 +146,7 @@ export class ServiceTokenClient {
     const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     const isJson = type === "application/json" || /^application\/[a-z0-9.+-]+\+json$/.test(type);
     const text = isJson ? await readLimited(res, this.o.maxResponseBytes) : (discardBody(res), null);
+    if (isJson && text === null) throw new IdentityError("คำตอบของ identity ใหญ่เกินเพดาน", { status: res.status, kind: "bad_response", reason: "too_large" });
     let data: { access_token?: unknown; expires_in?: unknown } | null = null;
     try { data = text === null ? null : JSON.parse(text); } catch { data = null; }
     const expiresOk = typeof data?.expires_in === "number" && data.expires_in > 0;
