@@ -133,7 +133,7 @@ export function bearerToken(req: { headers: Headers | Record<string, string | st
   const h = req.headers instanceof Headers ? req.headers.get("authorization") : req.headers.authorization;
   const v = Array.isArray(h) ? h[0] : h;
   const m = typeof v === "string" ? /^Bearer ([A-Za-z0-9._~+/=-]+)$/.exec(v.trim()) : null;
-  return m ? m[1] : null;
+  return m?.[1] ?? null;
 }
 
 export type RequireResult = { principal: Principal; response?: undefined } | { principal?: undefined; response: Response };

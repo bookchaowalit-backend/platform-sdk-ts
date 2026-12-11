@@ -125,7 +125,7 @@ test("แลก Google id_token เป็นบัตรของ identity", asy
   let sent: URLSearchParams | null = null;
   const fetchFn = (async (url: string, init: RequestInit) => {
     assert.equal(url, `${ISS}/v1/token`);
-    sent = init.body as URLSearchParams;
+    sent = new URLSearchParams(init.body as string);
     return Response.json({ access_token: "tok", token_type: "Bearer", expires_in: 600 });
   }) as typeof fetch;
   const r = await exchangeGoogleIdToken({ identityUrl: ISS + "/", googleIdToken: "g", audience: "ai-api", workspaceId: WS, scopes: ["ai:generate"], fetch: fetchFn });
