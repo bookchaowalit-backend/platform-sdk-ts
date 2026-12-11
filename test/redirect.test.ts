@@ -16,7 +16,7 @@ function fake() {
 test("ทุกการเรียกใช้ redirect: manual และไม่ยอมคำตอบที่เปลี่ยนทาง", async () => {
   const f = fake();
   await assert.rejects(new AiGateway({ token: "t", fetch: f.fn }).ask("r", "x"), (e: GatewayError) => e.code === "redirect" && !e.retryable);
-  await assert.rejects(new IdentityClient({ identityUrl: "https://identity.test", fetch: f.fn }).workspaces("idt"), (e: IdentityError) => e.kind === "unreachable" && e.status === 302);
+  await assert.rejects(new IdentityClient({ identityUrl: "https://identity.test", fetch: f.fn }).workspaces("idt"), (e: IdentityError) => e.kind === "unreachable" && e.status === 0);
   const v = new IdentityVerifier({ jwksUrl: "https://identity.test/.well-known/jwks.json", issuer: "i", audience: "a", fetch: f.fn });
   const tok = ["e30", "e30", ""].join("."); // {} . {} . (no sig)
   await assert.rejects(v.verify(`eyJhbGciOiJSUzI1NiIsImtpZCI6ImsifQ.${tok.split(".")[1]}.AA`), AuthUnavailableError);
@@ -42,4 +42,15 @@ test("fetch ของระบบถูกเรียกแบบไม่ม�
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test("304 ไม่ใช่ redirect และ body ของ redirect ถูกปิด", async () => {
+  let cancelled = 0;
+  const body = () => new ReadableStream({ cancel() { cancelled += 1; } });
+  const fn = (async () => new Response(body(), { status: 307, headers: { location: "https://x.test/" } })) as typeof fetch;
+  await assert.rejects(new AiGateway({ token: "t", fetch: fn }).ask("r", "x"), (e: GatewayError) => e.code === "redirect");
+  await assert.rejects(new IdentityClient({ identityUrl: "https://identity.test", fetch: fn }).workspaces("idt"), (e: IdentityError) => e.status === 0);
+  assert.equal(cancelled, 2);
+  const notModified = (async () => new Response(null, { status: 304 })) as typeof fetch;
+  await assert.rejects(new IdentityClient({ identityUrl: "https://identity.test", fetch: notModified }).call("/x"), (e: IdentityError) => e.kind === "http" && e.status === 304);
 });

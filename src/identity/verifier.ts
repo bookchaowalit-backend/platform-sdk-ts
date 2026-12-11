@@ -6,7 +6,7 @@
  */
 import { AuthError, AuthUnavailableError } from "../errors.ts";
 import { decodeJwt, verifySignature, type Jwk } from "./jwt.ts";
-import { globalFetch, isRedirect, NO_REDIRECT } from "../redirect.ts";
+import { discardBody, globalFetch, isRedirect, NO_REDIRECT } from "../redirect.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -120,7 +120,10 @@ export class IdentityVerifier {
   private async fetchKeys(): Promise<Jwk[]> {
     this.lastFetchAt = this.o.now();
     const res = await this.o.fetch(this.o.jwksUrl, { signal: AbortSignal.timeout(this.o.timeoutMs), redirect: NO_REDIRECT });
-    if (isRedirect(res)) throw new Error("JWKS ถูกเปลี่ยนทาง (redirect)");
+    if (isRedirect(res)) {
+      await discardBody(res);
+      throw new Error("JWKS ถูกเปลี่ยนทาง (redirect)");
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as { keys?: unknown };
     if (!Array.isArray(body.keys)) throw new Error("JWKS ไม่มี keys");
