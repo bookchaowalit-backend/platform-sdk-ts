@@ -4,7 +4,7 @@
  * บัตร: บัตรของ platform-identity ที่ aud = "ai-api" และมี scope ai:generate (หรือ token แบบเดิมของ gateway)
  */
 import { GatewayError } from "../errors.ts";
-import { isRedirect, NO_REDIRECT } from "../redirect.ts";
+import { globalFetch, isRedirect, NO_REDIRECT } from "../redirect.ts";
 
 export type AiProfile = "fast" | "balanced" | "quality";
 export type AiMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -57,7 +57,7 @@ export class AiGateway {
     const u = new URL(baseUrl);
     const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
     if ((u.protocol !== "https:" && !local) || u.username || u.password || u.search) throw new Error("baseUrl ต้องเป็น https และไม่มีรหัสหรือ query");
-    this.o = { timeoutMs: 120_000, ...o, baseUrl, fetch: o.fetch ?? fetch };
+    this.o = { timeoutMs: 120_000, ...o, baseUrl, fetch: o.fetch ?? globalFetch };
   }
 
   generate(req: GenerateRequest): Promise<GenerateResponse> {

@@ -6,7 +6,7 @@
  */
 import { AuthError, AuthUnavailableError } from "../errors.ts";
 import { decodeJwt, verifySignature, type Jwk } from "./jwt.ts";
-import { isRedirect, NO_REDIRECT } from "../redirect.ts";
+import { globalFetch, isRedirect, NO_REDIRECT } from "../redirect.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,7 +54,7 @@ export class IdentityVerifier {
     if (!o.issuer || !o.audience) throw new Error("ต้องระบุ issuer และ audience");
     this.o = {
       jwksCacheMs: 10 * 60_000, refetchMinMs: 60_000, clockSkewSec: 60, timeoutMs: 5_000,
-      ...o, fetch: o.fetch ?? fetch, now: o.now ?? Date.now,
+      ...o, fetch: o.fetch ?? globalFetch, now: o.now ?? Date.now,
     };
   }
 

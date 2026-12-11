@@ -8,3 +8,9 @@ export const NO_REDIRECT = "manual" as const;
 export function isRedirect(res: Response): boolean {
   return res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400);
 }
+
+/**
+ * fetch ของระบบที่เรียกแบบไม่มี this: Workers โยน "Illegal invocation" ถ้าเรียก fetch เป็น method ของ object อื่น
+ * (เช่น this.o.fetch(...)) จึงห่อไว้ทุกครั้งที่ใช้ค่า default
+ */
+export const globalFetch: typeof fetch = (input, init) => globalThis.fetch(input, init);

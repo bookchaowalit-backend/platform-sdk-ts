@@ -28,3 +28,18 @@ test("คำตอบแบบ opaqueredirect (สถานะ 0) ก็ถู�
   const fn = (async () => opaque) as typeof fetch;
   await assert.rejects(new AiGateway({ token: "t", fetch: fn }).ask("r", "x"), (e: GatewayError) => e.code === "redirect");
 });
+
+test("fetch ของระบบถูกเรียกแบบไม่มี this (Workers ไม่ยอม Illegal invocation)", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = function (this: unknown) {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+    return Promise.resolve(Response.json({ run_id: "r", status: "success", content: "ok" }));
+  } as typeof fetch;
+  try {
+    assert.equal(await new AiGateway({ token: "t" }).ask("r", "x"), "ok");
+    const v = new IdentityVerifier({ jwksUrl: "https://identity.test/jwks", issuer: "i", audience: "a" });
+    await assert.rejects(v.verify("eyJhbGciOiJSUzI1NiIsImtpZCI6ImsifQ.e30.AA"), (e: Error) => !/Illegal/.test(e.message));
+  } finally {
+    globalThis.fetch = real;
+  }
+});
