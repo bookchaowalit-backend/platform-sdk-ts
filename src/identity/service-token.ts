@@ -28,7 +28,12 @@ export type ServiceTokenClientOptions = {
   now?: () => number;
 };
 
-export type ServiceTokenRequest = { audience: string; scopes?: readonly string[] };
+export type ServiceTokenRequest = {
+  audience: string;
+  scopes?: readonly string[];
+  /** ยกเลิกคำขอจากฝั่งผู้เรียก (เช่น เส้นตายของงานทั้งงาน) รวมกับ timeoutMs; คำขอที่ใช้ร่วมกันใช้ signal ของผู้ขอคนแรก */
+  signal?: AbortSignal;
+};
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const jsonPart = (v: unknown) => b64url(new TextEncoder().encode(JSON.stringify(v)));
@@ -115,7 +120,7 @@ export class ServiceTokenClient {
       res = await this.o.fetch(`${this.baseUrl}/v1/token`, {
         method: "POST",
         headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
-        body: form.toString(), cache: "no-store", redirect: NO_REDIRECT, signal: AbortSignal.timeout(this.o.timeoutMs),
+        body: form.toString(), cache: "no-store", redirect: NO_REDIRECT, signal: req.signal ? AbortSignal.any([req.signal, AbortSignal.timeout(this.o.timeoutMs)]) : AbortSignal.timeout(this.o.timeoutMs),
       });
     } catch (err) {
       const timeout = (err as Error).name === "TimeoutError" || (err as Error).name === "AbortError";

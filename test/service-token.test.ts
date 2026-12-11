@@ -89,3 +89,12 @@ test("ข้อผิดพลาด: แจ้ง status แต่ไม่เ�
   await assert.rejects(wrongKey.token({ audience: "a" }), /PEM/);
   assert.throws(() => new ServiceTokenClient({ identityUrl: "http://identity.test", clientId: "x", privateKey: PKCS8 }), /identityUrl/);
 });
+
+test("signal ของผู้เรียกยกเลิกคำขอได้ (kind timeout)", async () => {
+  const hang = (async (_u: string, init: RequestInit) => new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason)))) as typeof fetch;
+  const c = new ServiceTokenClient({ identityUrl: URL_, clientId: "x", privateKey: PKCS8, fetch: hang, timeoutMs: 60_000 });
+  const ctl = new AbortController();
+  const p = c.token({ audience: "a", signal: ctl.signal });
+  setTimeout(() => ctl.abort(), 10);
+  await assert.rejects(p, (e: IdentityError) => e.kind === "timeout" && e.status === 0);
+});
