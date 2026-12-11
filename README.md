@@ -7,6 +7,7 @@
 | `AiGateway` | AI gateway (`platform-ai-gateway-api`, https://api.bookchaowalit.com) | เรียก `POST /api/ai/generate`, `GET /api/ai/status`; gateway เลือกโมเดล ตัวสำรอง งบ และ rate limit เอง |
 | `IdentityVerifier`, `requireScopes` | platform-identity | ตรวจบัตร RS256 ในแอปเองด้วยกุญแจจาก JWKS (เก็บไว้ 10 นาที) |
 | `IdentityClient` | platform-identity | workspace ของฉัน (`/v1/me/workspaces`), สมัคร (`/v1/signup`), รับคำเชิญ, แลก Google id_token เป็นบัตร (`/v1/token`, owner decision D3: Google ยืนยันตัวคน ไม่เก็บรหัสผ่าน), เรียก endpoint อื่นด้วยบัตร; ข้อผิดพลาดเป็น `IdentityError` ที่มี `status` และ `body` ให้แอปแปลงเป็นข้อความของตัวเอง |
+| `ServiceTokenClient` | platform-identity `POST /v1/token` | บัตรของบริการ (client_credentials + private_key_jwt): เซ็นใบยืนยันตัวด้วยกุญแจ RSA ของบริการ (WebCrypto, รันได้ทั้ง Node และ Workers), เก็บบัตรไว้ใช้ซ้ำแยกตาม audience, `invalidate()` เมื่อปลายทางตอบ 401; ข้อผิดพลาดไม่เก็บ body ของ identity |
 | `exchangeGoogleIdToken` | platform-identity `POST /v1/token` | ทางลัดของ `IdentityClient.exchange` ที่แปลงข้อผิดพลาดเป็น `AuthError` / `AuthUnavailableError` |
 | `Logger` | ปลายทางที่แอปกำหนด | log แบบ JSON, เก็บไว้ในเครื่องเมื่อปลายทางล่ม แล้วส่งภายหลัง |
 
