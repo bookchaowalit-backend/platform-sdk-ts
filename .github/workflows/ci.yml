@@ -1,0 +1,27 @@
+# CI + security baseline from the shared reusable workflows. Public repository: GitHub-hosted runners.
+# CI never publishes: apps install the SDK from a GitHub commit or tag (see README).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sdk:
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/ci-node.yml@e615c3b4c835d899e07b0d25a5e3008c25d60870 # v1.8.1
+    with:
+      # Tests run .ts files directly with node --test (type stripping needs Node 22.18 or later).
+      node-version: "24"
+      require-tests: true
+
+  security:
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@e615c3b4c835d899e07b0d25a5e3008c25d60870 # v1.8.1
