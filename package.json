@@ -14,7 +14,11 @@
     "build": "tsc -p tsconfig.json",
     "prepare": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "engines": {
     "node": ">=22.18"
@@ -25,7 +29,8 @@
     "src"
   ],
   "devDependencies": {
-    "typescript": "~5.9.3",
-    "@types/node": "^24.0.0"
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3"
   }
 }
