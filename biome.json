@@ -23,7 +23,8 @@
         "noNonNullAssertion": "off"
       },
       "suspicious": {
-        "noAssignInExpressions": "off"
+        "noAssignInExpressions": "off",
+        "noImplicitAnyLet": "off"
       }
     }
   }
