@@ -35,7 +35,12 @@ export type GenerateResponse = {
   content: string | null;
   tool_calls?: unknown[];
   finish_reason: string | null;
-  usage: { input_tokens: number | null; output_tokens: number | null; total_tokens: number | null; source: string };
+  usage: {
+    input_tokens: number | null;
+    output_tokens: number | null;
+    total_tokens: number | null;
+    source: string;
+  };
   estimated_cost_usd: number | null;
   latency_ms: number;
   [k: string]: unknown;
@@ -56,7 +61,8 @@ export class AiGateway {
     const baseUrl = (o.baseUrl ?? "https://api.bookchaowalit.com").replace(/\/$/, "");
     const u = new URL(baseUrl);
     const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
-    if ((u.protocol !== "https:" && !local) || u.username || u.password || u.search) throw new Error("baseUrl ต้องเป็น https และไม่มีรหัสหรือ query");
+    if ((u.protocol !== "https:" && !local) || u.username || u.password || u.search)
+      throw new Error("baseUrl ต้องเป็น https และไม่มีรหัสหรือ query");
     this.o = { timeoutMs: 120_000, ...o, baseUrl, fetch: o.fetch ?? globalFetch };
   }
 
@@ -65,10 +71,27 @@ export class AiGateway {
   }
 
   /** ถามเรื่องสั้น ๆ ได้คำตอบเป็นข้อความ */
-  async ask(route: string, prompt: string, o: { system?: string; profile?: AiProfile; prompt_version?: string } = {}): Promise<string> {
-    const messages: AiMessage[] = [...(o.system ? [{ role: "system" as const, content: o.system }] : []), { role: "user", content: prompt }];
-    const r = await this.generate({ route, prompt_version: o.prompt_version ?? "v1", profile: o.profile ?? "fast", messages });
-    if (r.status !== "success" || r.content == null) throw new GatewayError(`AI ไม่ได้ตอบข้อความ (${r.status})`, { status: 200, code: r.status, retryable: false });
+  async ask(
+    route: string,
+    prompt: string,
+    o: { system?: string; profile?: AiProfile; prompt_version?: string } = {},
+  ): Promise<string> {
+    const messages: AiMessage[] = [
+      ...(o.system ? [{ role: "system" as const, content: o.system }] : []),
+      { role: "user", content: prompt },
+    ];
+    const r = await this.generate({
+      route,
+      prompt_version: o.prompt_version ?? "v1",
+      profile: o.profile ?? "fast",
+      messages,
+    });
+    if (r.status !== "success" || r.content == null)
+      throw new GatewayError(`AI ไม่ได้ตอบข้อความ (${r.status})`, {
+        status: 200,
+        code: r.status,
+        retryable: false,
+      });
     return r.content;
   }
 
@@ -82,18 +105,30 @@ export class AiGateway {
     try {
       res = await this.o.fetch(this.o.baseUrl + path, {
         method,
-        headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/json",
+          ...(body ? { "content-type": "application/json" } : {}),
+        },
         body: body ? JSON.stringify(body) : undefined,
         redirect: NO_REDIRECT,
         signal: AbortSignal.timeout(this.o.timeoutMs),
       });
     } catch (err) {
       const timeout = (err as Error).name === "TimeoutError";
-      throw new GatewayError(timeout ? "AI gateway ตอบช้าเกินเวลา" : "ติดต่อ AI gateway ไม่ได้", { status: 0, code: timeout ? "timeout" : "network_error", retryable: true });
+      throw new GatewayError(timeout ? "AI gateway ตอบช้าเกินเวลา" : "ติดต่อ AI gateway ไม่ได้", {
+        status: 0,
+        code: timeout ? "timeout" : "network_error",
+        retryable: true,
+      });
     }
     if (isRedirect(res)) {
       discardBody(res);
-      throw new GatewayError("AI gateway ตอบด้วยการเปลี่ยนทาง (redirect)", { status: res.status, code: "redirect", retryable: false });
+      throw new GatewayError("AI gateway ตอบด้วยการเปลี่ยนทาง (redirect)", {
+        status: res.status,
+        code: "redirect",
+        retryable: false,
+      });
     }
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (res.ok && data) return data;

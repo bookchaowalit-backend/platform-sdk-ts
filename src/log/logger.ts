@@ -34,13 +34,27 @@ export class Logger {
     this.opts = { maxBuffer: 5000, batchSize: 100, ...opts };
   }
 
-  debug(message: string, data?: Record<string, unknown>) { this.add("debug", message, data); }
-  info(message: string, data?: Record<string, unknown>) { this.add("info", message, data); }
-  warn(message: string, data?: Record<string, unknown>) { this.add("warn", message, data); }
-  error(message: string, data?: Record<string, unknown>) { this.add("error", message, data); }
+  debug(message: string, data?: Record<string, unknown>) {
+    this.add("debug", message, data);
+  }
+  info(message: string, data?: Record<string, unknown>) {
+    this.add("info", message, data);
+  }
+  warn(message: string, data?: Record<string, unknown>) {
+    this.add("warn", message, data);
+  }
+  error(message: string, data?: Record<string, unknown>) {
+    this.add("error", message, data);
+  }
 
   private add(level: LogLevel, message: string, data?: Record<string, unknown>) {
-    const entry: LogEntry = { time: new Date().toISOString(), level, appId: this.opts.appId, message, data };
+    const entry: LogEntry = {
+      time: new Date().toISOString(),
+      level,
+      appId: this.opts.appId,
+      message,
+      data,
+    };
     if (!this.opts.sink) {
       (level === "error" ? console.error : console.log)(JSON.stringify(entry));
       return;
@@ -58,7 +72,8 @@ export class Logger {
     if (!this.opts.sink || this.buffer.length === 0) return Promise.resolve();
     if (this.flushing) return this.flushing;
     const batch = this.buffer.splice(0, this.buffer.length);
-    this.flushing = this.opts.sink(batch)
+    this.flushing = this.opts
+      .sink(batch)
       .catch(() => {
         // ส่งไม่ได้: เอากลับไปไว้หน้าคิว รอรอบหน้า
         this.buffer.unshift(...batch);
@@ -67,9 +82,13 @@ export class Logger {
           this.buffer.splice(0, this.buffer.length - this.opts.maxBuffer);
         }
       })
-      .finally(() => { this.flushing = null; });
+      .finally(() => {
+        this.flushing = null;
+      });
     return this.flushing;
   }
 
-  stats() { return { pending: this.buffer.length, dropped: this.dropped }; }
+  stats() {
+    return { pending: this.buffer.length, dropped: this.dropped };
+  }
 }

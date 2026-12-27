@@ -18,11 +18,24 @@ export type ExchangeOptions = {
 export type IdentityToken = { accessToken: string; expiresIn: number | null; scope: string | null };
 
 export async function exchangeGoogleIdToken(o: ExchangeOptions): Promise<IdentityToken> {
-  const client = new IdentityClient({ identityUrl: o.identityUrl, timeoutMs: o.timeoutMs ?? 10_000, fetch: o.fetch });
+  const client = new IdentityClient({
+    identityUrl: o.identityUrl,
+    timeoutMs: o.timeoutMs ?? 10_000,
+    fetch: o.fetch,
+  });
   try {
-    return await client.exchange(o.googleIdToken, { workspaceId: o.workspaceId, audience: o.audience, scopes: o.scopes });
+    return await client.exchange(o.googleIdToken, {
+      workspaceId: o.workspaceId,
+      audience: o.audience,
+      scopes: o.scopes,
+    });
   } catch (err) {
-    if (err instanceof IdentityError && err.kind === "http" && err.status < 500 && err.status !== 429) {
+    if (
+      err instanceof IdentityError &&
+      err.kind === "http" &&
+      err.status < 500 &&
+      err.status !== 429
+    ) {
       const code = (err.body as { error?: unknown } | null)?.error;
       throw new AuthError(`แลกบัตรไม่ได้: ${String(code ?? err.status)}`);
     }
