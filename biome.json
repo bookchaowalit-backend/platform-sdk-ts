@@ -8,6 +8,9 @@
       "!**/worker-configuration.d.ts"
     ]
   },
+  "assist": {
+    "enabled": false
+  },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
