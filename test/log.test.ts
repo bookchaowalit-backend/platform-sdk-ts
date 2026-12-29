@@ -6,7 +6,8 @@ test("ระบบ log ล่ม -> เก็บไว้ก่อน แล้�
   let up = false;
   const received: string[] = [];
   const log = new Logger({
-    appId: "a", batchSize: 1000,
+    appId: "a",
+    batchSize: 1000,
     sink: async (entries) => {
       if (!up) throw new Error("down");
       received.push(...entries.map((e) => e.message));
@@ -23,7 +24,14 @@ test("ระบบ log ล่ม -> เก็บไว้ก่อน แล้�
 });
 
 test("ค้างเกินเพดาน -> ทิ้งของเก่าสุด ไม่ให้แรมเต็ม", async () => {
-  const log = new Logger({ appId: "a", maxBuffer: 3, batchSize: 1000, sink: async () => { throw new Error("down"); } });
+  const log = new Logger({
+    appId: "a",
+    maxBuffer: 3,
+    batchSize: 1000,
+    sink: async () => {
+      throw new Error("down");
+    },
+  });
   for (let i = 0; i < 5; i++) log.info(String(i));
   assert.deepEqual(log.stats(), { pending: 3, dropped: 2 });
 });

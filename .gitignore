@@ -3,3 +3,8 @@ node_modules/
 ._*
 .DS_Store
 dist/
+
+# environment files
+.env
+.env.*
+!.env.example

@@ -14,12 +14,16 @@ export function b64urlEncode(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-
 export type Jwk = JsonWebKey & { kid?: string; alg?: string; use?: string };
 
 /** อัลกอริทึมที่ยอมรับ: platform-identity เซ็นด้วย RS256 เท่านั้น ("none", HS* ถูกปฏิเสธโดยตั้งใจ) */
 const ALGS = {
-  RS256: { kty: "RSA", crv: undefined as string | undefined, import: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, verify: { name: "RSASSA-PKCS1-v1_5" } },
+  RS256: {
+    kty: "RSA",
+    crv: undefined as string | undefined,
+    import: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    verify: { name: "RSASSA-PKCS1-v1_5" },
+  },
 } as const;
 type Alg = keyof typeof ALGS;
 
@@ -31,17 +35,19 @@ export type DecodedJwt = {
 };
 
 export function decodeJwt(token: string): DecodedJwt | null {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
+  const [head, body, signature, ...rest] = token.split(".");
+  if (head === undefined || body === undefined || signature === undefined || rest.length > 0)
+    return null;
   try {
-    const header = JSON.parse(dec.decode(b64urlDecode(parts[0]!)));
-    const payload = JSON.parse(dec.decode(b64urlDecode(parts[1]!)));
-    if (typeof header !== "object" || typeof payload !== "object" || !header || !payload) return null;
+    const header = JSON.parse(dec.decode(b64urlDecode(head)));
+    const payload = JSON.parse(dec.decode(b64urlDecode(body)));
+    if (typeof header !== "object" || typeof payload !== "object" || !header || !payload)
+      return null;
     return {
       header,
       payload,
-      signingInput: enc.encode(`${parts[0]}.${parts[1]}`),
-      signature: b64urlDecode(parts[2]!),
+      signingInput: enc.encode(`${head}.${body}`),
+      signature: b64urlDecode(signature),
     };
   } catch {
     return null;
@@ -64,7 +70,12 @@ export async function verifySignature(jwt: DecodedJwt, jwk: Jwk): Promise<boolea
   try {
     const { kid: _k, alg: _a, use: _u, key_ops: _o, ...material } = jwk;
     const key = await crypto.subtle.importKey("jwk", material, spec.import, false, ["verify"]);
-    return await crypto.subtle.verify(spec.verify, key, jwt.signature as BufferSource, jwt.signingInput as BufferSource);
+    return await crypto.subtle.verify(
+      spec.verify,
+      key,
+      jwt.signature as BufferSource,
+      jwt.signingInput as BufferSource,
+    );
   } catch {
     return false;
   }

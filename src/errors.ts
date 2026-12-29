@@ -15,7 +15,10 @@ export class GatewayError extends Error {
   code: string | null;
   retryable: boolean;
   retryAfterSec: number | null;
-  constructor(message: string, o: { status: number; code?: string | null; retryable: boolean; retryAfterSec?: number | null }) {
+  constructor(
+    message: string,
+    o: { status: number; code?: string | null; retryable: boolean; retryAfterSec?: number | null },
+  ) {
     super(message);
     this.status = o.status;
     this.code = o.code ?? null;
@@ -38,7 +41,17 @@ export class IdentityError extends Error {
   reason: "redirect" | "too_large" | null;
   /** สถานะ HTTP ที่ identity ตอบจริง (เช่น 302 ตอน redirect ซึ่ง status เป็น 0); null = ไม่มีคำตอบ */
   httpStatus: number | null;
-  constructor(message: string, o: { status: number; kind: IdentityError["kind"]; body?: unknown; retryAfterSec?: number | null; reason?: IdentityError["reason"]; httpStatus?: number | null }) {
+  constructor(
+    message: string,
+    o: {
+      status: number;
+      kind: IdentityError["kind"];
+      body?: unknown;
+      retryAfterSec?: number | null;
+      reason?: IdentityError["reason"];
+      httpStatus?: number | null;
+    },
+  ) {
     super(message);
     this.status = o.status;
     this.kind = o.kind;
