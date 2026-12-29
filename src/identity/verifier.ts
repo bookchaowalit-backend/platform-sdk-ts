@@ -116,8 +116,7 @@ export class IdentityVerifier {
   }
 
   private async getKeys(force: boolean): Promise<Jwk[]> {
-    const fresh = this.keys && this.o.now() - this.loadedAt < this.o.jwksCacheMs;
-    if (fresh && !force) return this.keys!;
+    if (this.keys && this.o.now() - this.loadedAt < this.o.jwksCacheMs && !force) return this.keys;
     if (!force && this.keys && !this.canRefetch()) return this.keys;
     try {
       this.inflight ??= this.fetchKeys().finally(() => {

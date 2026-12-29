@@ -35,18 +35,19 @@ export type DecodedJwt = {
 };
 
 export function decodeJwt(token: string): DecodedJwt | null {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
+  const [head, body, signature, ...rest] = token.split(".");
+  if (head === undefined || body === undefined || signature === undefined || rest.length > 0)
+    return null;
   try {
-    const header = JSON.parse(dec.decode(b64urlDecode(parts[0]!)));
-    const payload = JSON.parse(dec.decode(b64urlDecode(parts[1]!)));
+    const header = JSON.parse(dec.decode(b64urlDecode(head)));
+    const payload = JSON.parse(dec.decode(b64urlDecode(body)));
     if (typeof header !== "object" || typeof payload !== "object" || !header || !payload)
       return null;
     return {
       header,
       payload,
-      signingInput: enc.encode(`${parts[0]}.${parts[1]}`),
-      signature: b64urlDecode(parts[2]!),
+      signingInput: enc.encode(`${head}.${body}`),
+      signature: b64urlDecode(signature),
     };
   } catch {
     return null;

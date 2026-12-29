@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { must } from "./must.ts";
 import { generateKeyPairSync, createVerify } from "node:crypto";
 import { IdentityError, ServiceTokenClient } from "../src/index.ts";
 
@@ -26,10 +27,10 @@ function verifyAssertion(jwt: string) {
   const [h, p, s] = jwt.split(".");
   const v = createVerify("RSA-SHA256");
   v.update(`${h}.${p}`);
-  assert.ok(v.verify(publicKey, Buffer.from(s!, "base64url")), "ลายเซ็นของ assertion ถูกต้อง");
+  assert.ok(v.verify(publicKey, Buffer.from(must(s), "base64url")), "ลายเซ็นของ assertion ถูกต้อง");
   return {
-    header: JSON.parse(Buffer.from(h!, "base64url").toString()),
-    claims: JSON.parse(Buffer.from(p!, "base64url").toString()),
+    header: JSON.parse(Buffer.from(must(h), "base64url").toString()),
+    claims: JSON.parse(Buffer.from(must(p), "base64url").toString()),
   };
 }
 
@@ -43,7 +44,7 @@ test("แลกบัตรบริการด้วย assertion ที่เ
       fetch: f.fn,
     });
     assert.equal(await c.token({ audience: "tracking-api", scopes: ["b:write", "a:read"] }), TOKEN);
-    const { url, form, init } = f.calls[0]!;
+    const { url, form, init } = must(f.calls[0]);
     assert.equal(url, `${URL_}/v1/token`);
     assert.equal(init.redirect, "manual");
     assert.equal(form.grant_type, "client_credentials");
@@ -54,7 +55,7 @@ test("แลกบัตรบริการด้วย assertion ที่เ
     assert.equal(form.audience, "tracking-api");
     assert.equal(form.scope, "b:write a:read");
     assert.equal(form.client_id, "tracking-web");
-    const { header, claims } = verifyAssertion(form.client_assertion!);
+    const { header, claims } = verifyAssertion(must(form.client_assertion));
     assert.equal(header.alg, "RS256");
     assert.equal(claims.iss, "tracking-web");
     assert.equal(claims.sub, "tracking-web");
@@ -81,8 +82,8 @@ test("ใช้บัตรเดิมจนใกล้หมดอายุ, 
     c.token({ audience: "a" }),
   ]);
   assert.equal(f.calls.length, 1);
-  assert.equal(f.calls[0]!.form.client_id, undefined);
-  assert.equal(f.calls[0]!.form.scope, undefined);
+  assert.equal(must(f.calls[0]).form.client_id, undefined);
+  assert.equal(must(f.calls[0]).form.scope, undefined);
   now += 239_000;
   await c.token({ audience: "a" });
   assert.equal(f.calls.length, 1, "ยังเหลือเกิน 60 วินาที");
@@ -179,7 +180,7 @@ test("ข้อผิดพลาด: แจ้ง status แต่ไม่เ�
 test("signal ของผู้เรียกยกเลิกคำขอได้ (kind timeout)", async () => {
   const hang = (async (_u: string, init: RequestInit) =>
     new Promise<Response>((_, reject) =>
-      init.signal!.addEventListener("abort", () => reject(init.signal!.reason)),
+      must(init.signal).addEventListener("abort", () => reject(must(init.signal).reason)),
     )) as typeof fetch;
   const c = new ServiceTokenClient({
     identityUrl: URL_,
@@ -199,7 +200,7 @@ test("คำขอที่มี signal แลกบัตรเอง ไม�
   // identity ตอบหลัง 50 ms; คำขอที่ถูกยกเลิกก่อนจะล้ม
   const fn = (async (_u: string, init: RequestInit) => {
     n += 1;
-    const signal = init.signal!;
+    const signal = must(init.signal);
     return new Promise<Response>((resolve, reject) => {
       if (signal.aborted) return reject(signal.reason);
       const t = setTimeout(

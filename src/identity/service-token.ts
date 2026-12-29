@@ -71,10 +71,11 @@ export async function importRsaPrivateKey(pem: string): Promise<CryptoKey> {
     /^-----BEGIN (RSA )?PRIVATE KEY-----([A-Za-z0-9+/=\s]+)-----END (RSA )?PRIVATE KEY-----$/.exec(
       pem.trim(),
     );
-  if (!m || Boolean(m[1]) !== Boolean(m[3]))
+  const [, rsa, body, rsaEnd] = m ?? [];
+  if (body === undefined || Boolean(rsa) !== Boolean(rsaEnd))
     throw new Error("กุญแจส่วนตัวต้องเป็น PEM แบบ PRIVATE KEY หรือ RSA PRIVATE KEY");
-  const raw = Uint8Array.from(atob(m[2]!.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
-  const keyData = (m[1] ? pkcs1ToPkcs8(raw) : raw) as Uint8Array<ArrayBuffer>;
+  const raw = Uint8Array.from(atob(body.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const keyData = (rsa ? pkcs1ToPkcs8(raw) : raw) as Uint8Array<ArrayBuffer>;
   return crypto.subtle.importKey(
     "pkcs8",
     keyData,
@@ -205,7 +206,11 @@ export class ServiceTokenClient {
         retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : null,
       });
     }
-    const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+    const type = (res.headers.get("content-type") ?? "")
+      .split(";", 1)
+      .join("")
+      .trim()
+      .toLowerCase();
     const isJson = type === "application/json" || /^application\/[a-z0-9.+-]+\+json$/.test(type);
     const text = isJson
       ? await readLimited(res, this.o.maxResponseBytes)

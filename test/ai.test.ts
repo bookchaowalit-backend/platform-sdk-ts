@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { must } from "./must.ts";
 import { AiGateway, GatewayError } from "../src/index.ts";
 
 const ok = {
@@ -31,9 +32,9 @@ test("generate ส่งบัตรและ body ไปที่ /api/ai/gener
     messages: [{ role: "user", content: "hi" }],
   });
   assert.equal(r.content, "สวัสดี");
-  assert.equal(seen!.url, "https://api.bookchaowalit.com/api/ai/generate");
-  assert.equal((seen!.init.headers as Record<string, string>).authorization, "Bearer tok-1");
-  assert.equal(JSON.parse(seen!.init.body as string).route, "shop-a.desc");
+  assert.equal(must(seen).url, "https://api.bookchaowalit.com/api/ai/generate");
+  assert.equal((must(seen).init.headers as Record<string, string>).authorization, "Bearer tok-1");
+  assert.equal(JSON.parse(must(seen).init.body as string).route, "shop-a.desc");
 });
 
 test("ask คืนข้อความ และใส่ system prompt ให้", async () => {

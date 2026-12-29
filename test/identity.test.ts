@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { must } from "./must.ts";
 import {
   IdentityVerifier,
   requireScopes,
@@ -194,10 +195,10 @@ test("แลก Google id_token เป็นบัตรของ identity", asy
     fetch: fetchFn,
   });
   assert.deepEqual(r, { accessToken: "tok", expiresIn: 600, scope: null });
-  assert.equal(sent!.get("grant_type"), "urn:ietf:params:oauth:grant-type:token-exchange");
-  assert.equal(sent!.get("subject_token_type"), "urn:ietf:params:oauth:token-type:id_token");
-  assert.equal(sent!.get("workspace"), WS);
-  assert.equal(sent!.get("scope"), "ai:generate");
+  assert.equal(must(sent).get("grant_type"), "urn:ietf:params:oauth:grant-type:token-exchange");
+  assert.equal(must(sent).get("subject_token_type"), "urn:ietf:params:oauth:token-type:id_token");
+  assert.equal(must(sent).get("workspace"), WS);
+  assert.equal(must(sent).get("scope"), "ai:generate");
 
   const reply = (status: number) =>
     (async () => Response.json({ error: "invalid_grant" }, { status })) as typeof fetch;

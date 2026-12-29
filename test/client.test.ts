@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { must } from "./must.ts";
 import { IdentityClient, IdentityError } from "../src/index.ts";
 
 const URL_ = "https://identity.test";
@@ -47,12 +48,12 @@ test("workspaces กรองตาม product และสถานะ", async 
     ws.map((w) => w.id),
     ["w1"],
   );
-  assert.deepEqual(ws[0]!.roles, ["owner"]);
-  assert.equal(seen[0]!.url, `${URL_}/v1/me/workspaces`);
-  assert.equal(seen[0]!.init.method, "POST");
-  assert.equal(seen[0]!.init.cache, "no-store");
-  assert.equal(seen[0]!.init.redirect, "manual");
-  assert.deepEqual(JSON.parse(seen[0]!.init.body as string), { id_token: "idt" });
+  assert.deepEqual(must(ws[0]).roles, ["owner"]);
+  assert.equal(must(seen[0]).url, `${URL_}/v1/me/workspaces`);
+  assert.equal(must(seen[0]).init.method, "POST");
+  assert.equal(must(seen[0]).init.cache, "no-store");
+  assert.equal(must(seen[0]).init.redirect, "manual");
+  assert.deepEqual(JSON.parse(must(seen[0]).init.body as string), { id_token: "idt" });
   assert.equal((await c.workspaces("idt", { activeOnly: false })).length, 3);
 });
 
@@ -62,7 +63,7 @@ test("signup รับ workspace_id ทั้งสองรูปแบบ", as
     await a.c.signup("idt", { product: "finance", name: "A", slug: "a", code: "X" }),
     { workspaceId: "w1", created: true },
   );
-  assert.deepEqual(JSON.parse(a.seen[0]!.init.body as string), {
+  assert.deepEqual(JSON.parse(must(a.seen[0]).init.body as string), {
     id_token: "idt",
     product: "finance",
     code: "X",
@@ -88,14 +89,14 @@ test("exchange ส่งฟอร์ม RFC 8693", async () => {
     expiresIn: 600,
     scope: null,
   });
-  const f = new URLSearchParams(seen[0]!.init.body as string);
+  const f = new URLSearchParams(must(seen[0]).init.body as string);
   assert.equal(f.get("grant_type"), "urn:ietf:params:oauth:grant-type:token-exchange");
   assert.equal(f.get("subject_token_type"), "urn:ietf:params:oauth:token-type:id_token");
   assert.equal(f.get("audience"), "finance-api");
   assert.equal(f.get("workspace"), "w1");
   assert.equal(f.has("scope"), false);
   assert.equal(
-    (seen[0]!.init.headers as Record<string, string>)["content-type"],
+    (must(seen[0]).init.headers as Record<string, string>)["content-type"],
     "application/x-www-form-urlencoded",
   );
 });
@@ -139,8 +140,8 @@ test("call ส่งบัตรไปที่ endpoint อื่น และ 
     await c.call("/v1/workspaces/w1/members/m1", { method: "DELETE", bearer: "tok" }),
     null,
   );
-  assert.equal(seen[0]!.init.method, "DELETE");
-  assert.equal((seen[0]!.init.headers as Record<string, string>).authorization, "Bearer tok");
+  assert.equal(must(seen[0]).init.method, "DELETE");
+  assert.equal((must(seen[0]).init.headers as Record<string, string>).authorization, "Bearer tok");
 });
 
 test("ไม่ยอม URL ที่ไม่ปลอดภัย", () => {
