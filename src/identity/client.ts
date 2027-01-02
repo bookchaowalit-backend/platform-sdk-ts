@@ -19,7 +19,7 @@ export type Workspace = {
 };
 
 export type IdentityClientOptions = {
-  /** เช่น https://identity-api-production-fad1.up.railway.app */
+  /** เช่น https://identity.bookchaowalit.com */
   identityUrl: string;
   timeoutMs?: number;
   fetch?: typeof fetch;

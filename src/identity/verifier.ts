@@ -24,7 +24,7 @@ export type Principal = {
 };
 
 export type IdentityVerifierOptions = {
-  /** เช่น https://identity-api-production-fad1.up.railway.app/.well-known/jwks.json */
+  /** เช่น https://identity.bookchaowalit.com/.well-known/jwks.json */
   jwksUrl: string;
   /** ค่า iss ที่ต้องตรง (ช่วงย้ายระบบอาจเป็น "empire-platform"; ดู CONTRACT-SURFACE) */
   issuer: string;
