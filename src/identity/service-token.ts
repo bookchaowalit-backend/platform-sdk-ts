@@ -11,7 +11,7 @@ import { discardBody, globalFetch, isRedirect, NO_REDIRECT } from "../redirect.t
 export const CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
 export type ServiceTokenClientOptions = {
-  /** เช่น https://identity-api-production-fad1.up.railway.app */
+  /** เช่น https://identity.bookchaowalit.com */
   identityUrl: string;
   /** client id ที่ลงทะเบียนไว้ใน identity เช่น "tracking-web" */
   clientId: string;

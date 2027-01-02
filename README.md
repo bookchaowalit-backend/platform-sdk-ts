@@ -27,7 +27,7 @@ npm install github:bookchaowalit-backend/platform-sdk-ts#<commit หรือ ta
 import { AiGateway, IdentityVerifier, requireScopes } from "@empire/platform-sdk";
 
 const identity = new IdentityVerifier({
-  jwksUrl: "https://identity-api-production-fad1.up.railway.app/.well-known/jwks.json",
+  jwksUrl: "https://identity.bookchaowalit.com/.well-known/jwks.json",
   issuer: process.env.IDENTITY_ISSUER!,   // ค่า iss ที่ identity ใช้ตอนนี้ (ดู CONTRACT-SURFACE)
   audience: "shop-a-api",
 });
